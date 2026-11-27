@@ -101,7 +101,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: docker-build-push
     runs-on: ubuntu-latest
+
     steps:
+      # Clone the Helm repository into a separate directory
       - name: Checkout Helm repository
         uses: actions/checkout@v6
         with:
@@ -109,13 +111,16 @@ jobs:
           token: ${{ secrets.GITOPS_PAT }}
           path: helm-repo
 
+      # Install yq for updating YAML files
       - name: Install yq
         run: |
           YQ_VERSION="v4.45.1"
-          sudo wget -q "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" -O /usr/local/bin/yq
+          sudo wget -q "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" \
+            -O /usr/local/bin/yq
           sudo chmod +x /usr/local/bin/yq
 
-      - name: Update Helm values.yaml image and tag
+      # Update Docker image and tag in Helm values
+      - name: Update Helm values.yaml
         working-directory: helm-repo
         env:
           IMAGE: ${{ needs.docker-build-push.outputs.ecr_image }}
@@ -123,17 +128,22 @@ jobs:
         run: |
           yq -i '.app.image = strenv(IMAGE) | .app.tag = strenv(TAG)' helm/vprofile/values.yaml
 
-      - name: Commit and push Helm repo update
-        working-directory: helm-repo
-        env:
-          TAG: ${{ needs.docker-build-push.outputs.image_tag }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add helm/vprofile/values.yaml
-          if ! git diff --cached --quiet; then
-            git commit -m "Update Helm app.image and app.tag to ${TAG} on main"
-            git push origin HEAD:main
-          else
-            echo "No changes to commit"
-          fi
+      # Create a separate Pull Request in helm-repo for this commit
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITOPS_PAT }}
+          path: helm-repo
+          branch: automated/deploy-${{ github.sha }}
+          base: main
+          commit-message: "chore: update image to ${{ github.sha }}"
+          title: "Deploy application: ${{ github.event.head_commit.message }}"
+          body: |
+            Automated deployment update.
+
+            Source commit: ${{ github.sha }}
+            Source repository: ${{ github.repository }}
+            Triggered by: ${{ github.actor }}
+
+            Created image: ${{ needs.docker-build-push.outputs.ecr_image }}
+            Image tag: ${{ needs.docker-build-push.outputs.image_tag }}
