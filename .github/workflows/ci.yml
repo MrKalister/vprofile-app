@@ -136,13 +136,14 @@ jobs:
           path: helm-repo
           branch: automated/deploy-${{ github.sha }}
           base: main
-          commit-message: "chore: update image to ${{ github.sha }}"
-          title: "Deploy application: ${{ github.event.head_commit.message }}"
+          commit-message: "chore: update image to ${{ needs.docker-build-push.outputs.image_tag }}"
+          title: "Deploy application by commit: ${{ github.sha }}"
           body: |
             Automated deployment update.
 
             Source commit: ${{ github.sha }}
             Source repository: ${{ github.repository }}
+            Source commit message: ${{ github.event.head_commit.message }}
             Triggered by: ${{ github.actor }}
 
             Created image: ${{ needs.docker-build-push.outputs.ecr_image }}
