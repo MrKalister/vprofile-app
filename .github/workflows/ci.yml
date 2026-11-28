@@ -137,7 +137,7 @@ jobs:
           branch: automated/deploy-${{ github.sha }}
           base: main
           commit-message: "chore: update image to ${{ github.sha }}"
-          title: "Deploy application: ${{ github.event.head_commit.message }}"
+          title: "Deploy application: ${{ github.event.head_commit.sha }}"
           body: |
             Automated deployment update.
 
