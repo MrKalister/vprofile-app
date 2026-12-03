@@ -19,3 +19,8 @@ buildNumber.properties
 # IDE
 /.idea/*
 
+# Local credentials
+.env
+.env.*
+secrets.env
+
